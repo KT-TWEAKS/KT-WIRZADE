@@ -433,29 +433,27 @@ namespace KTWirzade.Shared.Updates
             if (string.IsNullOrEmpty(checksums) || string.IsNullOrEmpty(assetName))
                 return null;
 
+            string expected = null;
             foreach (string rawLine in checksums.Split('\n'))
             {
-                string line = rawLine.TrimEnd('\r').Trim();
-                if (line.Length == 0)
+                string line = rawLine.Trim().TrimStart('\uFEFF');
+                int separator = line.IndexOfAny(new[] { ' ', '\t' });
+                if (separator <= 0)
                     continue;
 
-                int nameIndex = line.IndexOf(assetName, StringComparison.OrdinalIgnoreCase);
-                if (nameIndex <= 0)
+                string name = line.Substring(separator).TrimStart(' ', '\t');
+                if (name.StartsWith("*", StringComparison.Ordinal))
+                    name = name.Substring(1);
+                if (!string.Equals(name, assetName, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                // The name must be the last thing on the line: a longer file whose name
-                // merely contains ours must not resolve to this hash.
-                if (line.Substring(nameIndex + assetName.Length).Trim().Length != 0)
-                    continue;
-
-                string hash = line.Substring(0, nameIndex).Trim().TrimEnd('*').Trim();
-                if (hash.Length != 64 || !hash.All(IsHexDigit))
+                string hash = line.Substring(0, separator);
+                if (expected != null || hash.Length != 64 || !hash.All(IsHexDigit))
                     return null;
-
-                return hash;
+                expected = hash;
             }
 
-            return null;
+            return expected;
         }
 
         private static bool IsHexDigit(char c) =>
