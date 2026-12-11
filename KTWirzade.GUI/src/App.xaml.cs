@@ -42,7 +42,7 @@ namespace KTWirzade.GUI
             // with FileNotFoundException before a single statement of OnStartup could run.
             // Two guarantees here, both required:
             //   1) an assembly resolver whose IL references NO KTWirzade.Shared token loads
-            //      dependencies from the runtime directory for JIT/BAML binds, and
+            //      verified bundled dependencies for JIT/BAML binds, and
             //   2) the embedded dependencies are extracted quietly (BCL-only paths) so the
             //      resolver has real files to hand back on the very first run.
             AppDomain.CurrentDomain.AssemblyResolve += EarlyRuntimeResolve;
@@ -104,27 +104,10 @@ namespace KTWirzade.GUI
             PlaybookInventoryChanged?.Invoke(null, EventArgs.Empty);
         }
 
-        private const string SevenZipDllHash = "500DB9EB17F3C21B729BA41DD02ECFE1823DA05028C7E4BA129084CC74CC364E";
-
-        private static bool IsBundledSevenZip(string path)
-        {
-            if (!File.Exists(path)) return false;
-            using var stream = File.OpenRead(path);
-            using var sha256 = System.Security.Cryptography.SHA256.Create();
-            return string.Equals(BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", ""), SevenZipDllHash, StringComparison.Ordinal);
-        }
-
         private static void ConfigureBundledSevenZip()
         {
-            string bundledPath = Path.Combine(ActivePath, "7z.dll");
-            // Never load an adjacent DLL or reuse an older cached extraction.
-            if (!IsBundledSevenZip(bundledPath))
-            {
-                ExtractEmbeddedResource("KTWirzade.GUI.Resources.7z.dll", bundledPath);
-                if (!IsBundledSevenZip(bundledPath))
-                    throw new InvalidOperationException("The bundled 7-Zip library failed its integrity check.");
-            }
-            SharpSevenZipBase.SetLibraryPath(bundledPath);
+            using (FileStream verified = OpenPackagedRuntimeFile("7z.dll", ActivePath))
+                SharpSevenZipBase.SetLibraryPath(verified.Name);
         }
 
         private static async System.Threading.Tasks.Task ParseArguments(string[] args)
@@ -233,11 +216,8 @@ namespace KTWirzade.GUI
                     Directory.CreateDirectory(ActivePath);
                 // UPGRADES KEEP STALE COPIES: %TEMP%\AME persists across releases. A copy of
                 // KTWirzade.Shared.dll left by an older build (missing methods/properties the
-                // current GUI calls) makes the JIT resolver load it and the process dies with
-                // MissingMethodException far into startup. The runtime directory is derived
-                // state from THIS executable, so embedded deps are always (re)extracted here —
-                // before any JIT bind can ever resolve from disk. The in-flow extraction in
-                // Extracted() also re-runs, but by then the assemblies are already bound.
+                // current GUI calls) must not reach the JIT resolver. Prepare and verify the
+                // embedded dependencies before any explicit bind from the runtime directory.
                 ExtractRuntimeDependencies(ActivePath);
                 // Deliberately NOT Assembly.LoadFrom(KTWirzade.Shared.dll) here:
                 // methods called right after (ExtractFluentIconsToDisk) reference Core.Log
@@ -1329,7 +1309,7 @@ namespace KTWirzade.GUI
         /// CLI executable and configs) into the given directory. The Defender .cab
         /// packages stay embedded — ApplyPackageDialog streams them on demand.
         /// </summary>
-        public static void ExtractRuntimeDependencies(string dir)
+        public static void ExtractRuntimeDependencies(string dir, bool overwrite = false)
         {
             Assembly assembly = Assembly.GetExecutingAssembly();
             const string prefix = "KTWirzade.GUI.Resources.";
