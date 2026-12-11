@@ -150,9 +150,11 @@ namespace KTWirzade.GUI.Views
                     return AmeliorationUtil.GetProgressMaximum((List<ITaskAction>)null);
                 }) + 10;
                 InstallationProgressBar.Value += 10.0;
-                string directory = Directory.GetCurrentDirectory();
+                string directory = App.ActivePath;
+                using FileStream cli = App.OpenPackagedRuntimeFile("KTWirzade.CLI.exe", directory);
+                using FileStream cliConfig = App.OpenPackagedRuntimeFile("KTWirzade.CLI.exe.config", directory);
                 proc = new Process();
-                proc.StartInfo = new ProcessStartInfo(Path.Combine(directory, "KTWirzade.CLI.exe"));
+                proc.StartInfo = new ProcessStartInfo(cli.Name);
                 proc.StartInfo.Arguments = "\"" + ((Playbook)GlobalsGUI.Current.Playbook).Path + "\"";
                 if (GlobalsGUI.SkipBuildCheck)
                     proc.StartInfo.Arguments += " --skip-build";

@@ -3,6 +3,8 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $projectRoot
 try {
+    & powershell.exe -NoProfile -File (Join-Path $PSScriptRoot 'test-runtime-cache.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'Runtime cache safety checks failed.' }
     $versionSource = Get-Content KTWirzade.Shared/Globals.cs -Raw
     if ($versionSource -notmatch ('CurrentVersion = "' + [regex]::Escape($Version) + '"')) { throw 'Version mismatch in Globals.cs' }
     $msbuildCommand = Get-Command msbuild -ErrorAction SilentlyContinue
