@@ -103,34 +103,32 @@ namespace KTWirzade.GUI
             PlaybookInventoryChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        private const string SevenZipDllHash = "500DB9EB17F3C21B729BA41DD02ECFE1823DA05028C7E4BA129084CC74CC364E";
+
+        private static bool IsBundledSevenZip(string path)
+        {
+            if (!File.Exists(path)) return false;
+            using var stream = File.OpenRead(path);
+            using var sha256 = System.Security.Cryptography.SHA256.Create();
+            return string.Equals(BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", ""), SevenZipDllHash, StringComparison.Ordinal);
+        }
+
+        private static void ConfigureBundledSevenZip()
+        {
+            string bundledPath = Path.Combine(ActivePath, "7z.dll");
+            // Never load an adjacent DLL or reuse an older cached extraction.
+            if (!IsBundledSevenZip(bundledPath))
+            {
+                ExtractEmbeddedResource("KTWirzade.GUI.Resources.7z.dll", bundledPath);
+                if (!IsBundledSevenZip(bundledPath))
+                    throw new InvalidOperationException("The bundled 7-Zip library failed its integrity check.");
+            }
+            SharpSevenZipBase.SetLibraryPath(bundledPath);
+        }
+
         private static async System.Threading.Tasks.Task ParseArguments(string[] args)
         {
-            // Distribuicao single-exe: 7z.dll pode nao existir ao lado do exe.
-            // Ordem: pasta do exe -> ActivePath (ja extraido) -> extrair do proprio exe.
-            string sevenZip = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "7z.dll");
-            if (!File.Exists(sevenZip))
-            {
-                string activeSevenZip = Path.Combine(ActivePath, "7z.dll");
-                if (File.Exists(activeSevenZip))
-                {
-                    sevenZip = activeSevenZip;
-                }
-                else
-                {
-                    try
-                    {
-                        if (!Directory.Exists(ActivePath)) Directory.CreateDirectory(ActivePath);
-                        ExtractEmbeddedResource("KTWirzade.GUI.Resources.7z.dll", activeSevenZip);
-                        sevenZip = activeSevenZip;
-                    }
-                    catch (Exception ex)
-                    {
-                        Core.Log.WriteExceptionSafe(ex, "Failed to extract 7z.dll from embedded resources.");
-                    }
-                }
-            }
-            if (File.Exists(sevenZip))
-                SharpSevenZipBase.SetLibraryPath(sevenZip);
+            ConfigureBundledSevenZip();
             CommandLine.IArgumentData argumentsData = null;
             try
             {
@@ -449,20 +447,7 @@ namespace KTWirzade.GUI
             }
             Directory.SetCurrentDirectory(ActivePath);
 
-            // Extract 7z.dll from embedded resources before loading it
-            string sevenZipPath = Path.Combine(ActivePath, "7z.dll");
-            if (!File.Exists(sevenZipPath))
-            {
-                try
-                {
-                    ExtractEmbeddedResource("KTWirzade.GUI.Resources.7z.dll", sevenZipPath);
-                }
-                catch (Exception ex)
-                {
-                    Log.WriteExceptionSafe(ex, "Failed to extract 7z.dll from embedded resources.");
-                }
-            }
-            SharpSevenZipBase.SetLibraryPath(sevenZipPath);
+            ConfigureBundledSevenZip();
 
             // The playbook is applied by launching KTWirzade.CLI.exe from the current
             // directory (ProgressPageView). Nothing else puts it there, so extract the

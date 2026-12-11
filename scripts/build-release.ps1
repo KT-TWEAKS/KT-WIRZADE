@@ -74,5 +74,6 @@ try {
         runtimeEmbedded = $false
     } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $manifestPath
     "$digest  $(Split-Path $singleExe -Leaf)" | Set-Content -Encoding ascii (Join-Path $artifactRoot 'SHA256SUMS.txt')
+    Copy-Item (Join-Path $projectRoot 'licenses/7-Zip-26.06.txt') -Destination $artifactRoot -Force
     Write-Host "Single-file release verified: $singleExe"
 } finally { Pop-Location }

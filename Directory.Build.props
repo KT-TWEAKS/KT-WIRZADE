@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- All current distribution targets use the checked-in x64 DLLs from 7-Zip. -->
+    <ExcludeSevenZipAssemblies>true</ExcludeSevenZipAssemblies>
+  </PropertyGroup>
+</Project>
