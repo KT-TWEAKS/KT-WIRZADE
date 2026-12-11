@@ -37,9 +37,9 @@ try {
         $asm = [Reflection.Assembly]::ReflectionOnlyLoadFrom($AssemblyFile)
         $resource = @($asm.GetManifestResourceNames() | Where-Object { $_.EndsWith($Suffix, [StringComparison]::OrdinalIgnoreCase) })
         if ($resource.Count -ne 1) { throw "Expected exactly one embedded $Suffix" }
-        $input = $asm.GetManifestResourceStream($resource[0])
+        $resourceStream = $asm.GetManifestResourceStream($resource[0])
         $output = [IO.File]::Create($OutputFile)
-        try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }
+        try { $resourceStream.CopyTo($output) } finally { $output.Dispose(); $resourceStream.Dispose() }
     }
     $cli = Join-Path $temp 'KTWirzade.CLI.exe'
     & $resourceCopy $artifact '.KTWirzade.CLI.exe' $cli
