@@ -447,8 +447,9 @@
     <EmbeddedResource Include="Resources\FluentIcons.WPF.dll" />
     <EmbeddedResource Include="Resources\JetBrains.Annotations.dll" />
     <EmbeddedResource Include="Resources\libwim-15.dll" />
-    <EmbeddedResource Include="Resources\Microsoft.Bcl.AsyncInterfaces.dll" />
-    <EmbeddedResource Include="Resources\Microsoft.Bcl.Cryptography.dll" />
+    <!-- Bundle the restored copies, never the legacy DLLs in Resources. -->
+    <EmbeddedResource Include="$(PkgMicrosoft_Bcl_AsyncInterfaces)\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll" LogicalName="KTWirzade.GUI.Resources.Microsoft.Bcl.AsyncInterfaces.dll" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Bcl_Cryptography)\lib\net462\Microsoft.Bcl.Cryptography.dll" LogicalName="KTWirzade.GUI.Resources.Microsoft.Bcl.Cryptography.dll" />
     <EmbeddedResource Include="Resources\Microsoft.Bcl.TimeProvider.dll" />
     <EmbeddedResource Include="Resources\Microsoft.Toolkit.Uwp.Notifications.dll" />
     <!-- PDB not needed at runtime -->
@@ -472,7 +473,7 @@
     <EmbeddedResource Include="Resources\System.IO.FileSystem.AccessControl.dll" />
     <EmbeddedResource Include="Resources\System.IO.FileSystem.dll" />
     <EmbeddedResource Include="Resources\System.IO.FileSystem.Primitives.dll" />
-    <EmbeddedResource Include="Resources\System.IO.Pipelines.dll" />
+    <EmbeddedResource Include="$(PkgSystem_IO_Pipelines)\lib\net462\System.IO.Pipelines.dll" LogicalName="KTWirzade.GUI.Resources.System.IO.Pipelines.dll" />
     <EmbeddedResource Include="Resources\System.Memory.dll" />
     <EmbeddedResource Include="Resources\System.Net.Http.dll" />
     <EmbeddedResource Include="Resources\System.Numerics.Vectors.dll" />
@@ -486,8 +487,8 @@
     <EmbeddedResource Include="Resources\System.Security.Cryptography.X509Certificates.dll" />
     <EmbeddedResource Include="Resources\System.Security.Permissions.dll" />
     <EmbeddedResource Include="Resources\System.Security.Principal.Windows.dll" />
-    <EmbeddedResource Include="Resources\System.Text.Encodings.Web.dll" />
-    <EmbeddedResource Include="Resources\System.Text.Json.dll" />
+    <EmbeddedResource Include="$(PkgSystem_Text_Encodings_Web)\lib\net462\System.Text.Encodings.Web.dll" LogicalName="KTWirzade.GUI.Resources.System.Text.Encodings.Web.dll" />
+    <EmbeddedResource Include="$(PkgSystem_Text_Json)\lib\net462\System.Text.Json.dll" LogicalName="KTWirzade.GUI.Resources.System.Text.Json.dll" />
     <EmbeddedResource Include="Resources\System.Threading.Tasks.Extensions.dll" />
     <EmbeddedResource Include="Resources\System.ValueTuple.dll" />
     <EmbeddedResource Include="Resources\TimeZoneConverter.dll" />
@@ -530,6 +531,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Pipelines" Version="10.0.16" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Encodings.Web" Version="10.0.16" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Ben.Demystifier" Version="0.4.1" />
     <PackageReference Include="DiscUtils.Core" Version="0.16.13" />
     <PackageReference Include="DiscUtils.Iso9660" Version="0.16.13" />
@@ -542,12 +559,12 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Polly.Core" Version="8.6.6" />
     <PackageReference Include="SharpSevenZip" Version="2.0.36" />
-    <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.7" />
-    <PackageReference Include="System.Drawing.Common" Version="10.0.7" />
-    <PackageReference Include="System.Management" Version="10.0.7" />
+    <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.16" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
     <PackageReference Include="System.Net.Http" Version="4.3.4" />
-    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.7" />
-    <PackageReference Include="System.Text.Json" Version="10.0.7" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.16" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" GeneratePathProperty="true" />
     <PackageReference Include="TaskScheduler" Version="2.12.2" />
     <PackageReference Include="WmiLight" Version="7.2.0" />
   </ItemGroup>
