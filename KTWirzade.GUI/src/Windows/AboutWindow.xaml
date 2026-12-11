@@ -37,7 +37,7 @@
 
             <StackPanel Grid.Row="1" Margin="0,12,0,0">
                 <TextBlock FontSize="18" FontWeight="Bold" Text="KT WIRZADE" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
-                <TextBlock Name="VersionText" HorizontalAlignment="Center" Text="v1.0.2" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Name="VersionText" HorizontalAlignment="Center" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <TextBlock Name="OsInfoText" HorizontalAlignment="Center" FontSize="10.5" Margin="0,2,0,0" Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.8" />
             </StackPanel>
 

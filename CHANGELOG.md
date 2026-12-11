@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
+## [1.0.3] - 2026-12-11
+
+### Segurança e confiabilidade
+
+- Atualiza a família .NET 10 para **10.0.16**, incluindo System.Text.Json, e incorpora as DLLs restauradas no executável único.
+- Atualiza as bibliotecas x64 do **7-Zip para 26.06** e o wrapper SharpSevenZip; testa a extração de um arquivo de texto com as três DLLs empacotadas.
+- Confere as dependências do runtime e o executável/configuração do CLI antes de carregar ou iniciar; troca apenas cópias antigas ou diferentes e recusa um cache bloqueado com conteúdo divergente.
+- O atualizador recusa entradas duplicadas e inconsistentes no fallback `SHA256SUMS.txt`.
+- A publicação exige tag e versão correspondentes, valida o pacote no Windows e depois da transferência entre runners, e não altera releases anteriores.
+
+Veja as [notas da versão 1.0.3](RELEASE-1.0.3.md) para atualizar e conferir o arquivo.
+
 ## [1.0.2] - 2026-10-22
 
 ### Atualizado (Atualizador - verificação e completude do ciclo 1.0.2)

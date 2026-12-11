@@ -36,7 +36,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}">
                             <Run Name="CurrentVersionLabelRun" Text="Versao atual:" />
-                            <Run Name="CurrentVersionRun" Text="v1.0.2" />
+                            <Run Name="CurrentVersionRun" />
                         </TextBlock>
                         <TextBlock Name="LatestVersionText" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>

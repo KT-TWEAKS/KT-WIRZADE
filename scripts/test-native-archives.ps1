@@ -1,6 +1,7 @@
+param([Parameter(Mandatory)][ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$artifact = Join-Path $root 'artifacts/KT-WIRZADE-v1.0.2-win-x64.exe'
+$artifact = Join-Path $root "artifacts/KT-WIRZADE-v$Version-win-x64.exe"
 $wrapper = Join-Path $root 'KTWirzade.Shared/bin/x64/Release/SharpSevenZip.dll'
 $upstreamTool = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
 if (!(Test-Path -LiteralPath $upstreamTool)) { throw '7-Zip fixture generator not available on the Windows runner.' }

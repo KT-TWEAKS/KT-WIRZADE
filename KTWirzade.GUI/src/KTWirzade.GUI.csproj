@@ -13,10 +13,10 @@
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
     <ApplicationIcon>Icons\ico.ico</ApplicationIcon>
-    <!-- Keep aligned with Globals.CurrentVersion and CHANGELOG/README. Release 1.0.2. -->
-    <Version>1.0.2</Version>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.2.0</FileVersion>
+    <!-- Keep aligned with Globals.CurrentVersion and CHANGELOG/README. Release 1.0.3. -->
+    <Version>1.0.3</Version>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
+    <FileVersion>1.0.3.0</FileVersion>
 </PropertyGroup>
 
   <ItemGroup>
