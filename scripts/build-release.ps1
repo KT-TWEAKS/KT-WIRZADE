@@ -18,6 +18,8 @@ try {
     & $buildTool KT-Wirzade.sln /restore /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:PostBuildEvent= /v:minimal /nologo
     if ($LASTEXITCODE -ne 0) { throw 'Shared/CLI build failed.' }
     $shared = Join-Path $projectRoot 'KTWirzade.Shared/bin/x64/Release'
+    & powershell.exe -NoProfile -File (Join-Path $PSScriptRoot 'test-update-checksums.ps1') -SharedAssembly (Join-Path $shared 'KTWirzade.Shared.dll')
+    if ($LASTEXITCODE -ne 0) { throw 'Update checksum regression checks failed.' }
     $resources = Join-Path $projectRoot 'KTWirzade.GUI/src/Resources'
     Get-ChildItem $shared -Filter *.dll | Copy-Item -Destination $resources -Force
     Copy-Item KTWirzade.CLI/bin/x64/Release/KTWirzade.CLI.exe $resources -Force
