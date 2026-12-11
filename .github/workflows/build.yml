@@ -25,6 +25,10 @@ jobs:
         shell: pwsh
         run: ./scripts/build-release.ps1
 
+      - name: Smoke-test native archives
+        shell: powershell
+        run: ./scripts/test-native-archives.ps1
+
       - name: Upload verified release package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -33,6 +37,7 @@ jobs:
             artifacts/KT-WIRZADE-v1.0.2-win-x64.exe
             artifacts/KT-WIRZADE-v1.0.2-manifest.json
             artifacts/SHA256SUMS.txt
+            artifacts/7-Zip-26.06.txt
           if-no-files-found: error
 
       - name: Publish GitHub release assets
@@ -45,4 +50,5 @@ jobs:
             artifacts/KT-WIRZADE-v1.0.2-win-x64.exe
             artifacts/KT-WIRZADE-v1.0.2-manifest.json
             artifacts/SHA256SUMS.txt
+            artifacts/7-Zip-26.06.txt
           body_path: RELEASE-1.0.2.md
