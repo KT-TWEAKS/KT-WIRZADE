@@ -56,10 +56,11 @@ namespace KTWirzade.GUI
             // reference any Shared token — no Core.Log here.
             try
             {
-                string baseName = new AssemblyName(args.Name).Name;
-                string candidate = Path.Combine(ActivePath, baseName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? baseName : baseName + ".dll");
-                if (File.Exists(candidate))
-                    return Assembly.LoadFrom(candidate);
+                string fileName = new AssemblyName(args.Name).Name + ".dll";
+                if (GetPackagedRuntimeResource(fileName) == null)
+                    return null;
+                using (FileStream verified = OpenPackagedRuntimeFile(fileName, ActivePath))
+                    return Assembly.LoadFrom(verified.Name);
             }
             catch { }
             return null;
@@ -146,7 +147,6 @@ namespace KTWirzade.GUI
                     throw new SecurityException("Process must be run as an administrator.");
                 }
                 Directory.SetCurrentDirectory(ActivePath);
-                AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
                 if ((int)interprocessData.Level == 3)
                 {
                     System.Threading.Tasks.Task.Run((System.Action)RemoveKTWirzadeTask);
@@ -238,7 +238,7 @@ namespace KTWirzade.GUI
                 // state from THIS executable, so embedded deps are always (re)extracted here —
                 // before any JIT bind can ever resolve from disk. The in-flow extraction in
                 // Extracted() also re-runs, but by then the assemblies are already bound.
-                ExtractRuntimeDependencies(ActivePath, overwrite: true);
+                ExtractRuntimeDependencies(ActivePath);
                 // Deliberately NOT Assembly.LoadFrom(KTWirzade.Shared.dll) here:
                 // methods called right after (ExtractFluentIconsToDisk) reference Core.Log
                 // (KTWirzade.Shared) in their catch handlers, so the JIT of those bodies must
@@ -261,7 +261,7 @@ namespace KTWirzade.GUI
                 {
                     System.Windows.MessageBox.Show(
                         "Não foi possível preparar os arquivos de execução do KT WIRZADE.\r\n" +
-                        "Feche o aplicativo, limpe %TEMP%\\AME e execute novamente.\r\n\r\n" +
+                        "Feche todas as instâncias do aplicativo e execute novamente.\r\n\r\n" +
                         "Detalhes:\r\n" + ex,
                         "KT WIRZADE", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                 }
@@ -292,7 +292,7 @@ namespace KTWirzade.GUI
                         "Failed to load a required UI component (" + assemblyName + ").\r\n\r\n" +
                         "Common causes:\r\n" +
                         "- Outdated .NET Framework: install .NET Framework 4.8 from https://dotnet.microsoft.com/download/dotnet-framework/net48\r\n" +
-                        "- Runtime cache unavailable: close KT WIRZADE, clear %TEMP%\\AME and run the app again\r\n\r\n" +
+                        "- Runtime cache unavailable: close all KT WIRZADE processes and run the app again\r\n\r\n" +
                         "Details:\r\n" + ex,
                         "KT WIRZADE", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Hand);
                     Environment.Exit(-1);
@@ -324,7 +324,6 @@ namespace KTWirzade.GUI
             // not leave DLLs beside itself.
             if (!Directory.Exists(ActivePath))
                 Directory.CreateDirectory(ActivePath);
-            AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
             ExtractFluentIconsToDisk();
             string[] arguments = Environment.GetCommandLineArgs();
             if (arguments.Length == 3 && arguments[1] == "--apply-package")
@@ -366,7 +365,6 @@ namespace KTWirzade.GUI
             {
                 Directory.SetCurrentDirectory(arguments[1]);
                 ActivePath = arguments[1];
-                AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
                 await ParseArguments(arguments.Skip(2).ToArray());
             }
             if (arguments.Length == 2 && arguments[1] == "--de-cripple")
@@ -423,14 +421,13 @@ namespace KTWirzade.GUI
                 // into the active directory. The AssemblyResolve handler and the CLI
                 // partner process both resolve their dependencies from there — without
                 // this step a clean machine fails to load Core.Log (YamlDotNet missing).
-                ExtractRuntimeDependencies(ActivePath, overwrite: true);
+                ExtractRuntimeDependencies(ActivePath);
             }
             catch (Exception ex3)
             {
                 KTWirzade.GUI.MessageBox.Show(null, "Could not extract required files. Contact the team for more information and assistance.\r\n\r\nError: " + ex3.Message, "Could not extract required files.", KTWirzade.GUI.MessageBoxButton.OK, KTWirzade.GUI.MessageBoxImage.Error, null, null);
                 Environment.Exit(-1);
             }
-            AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
             base.Exit += Application_Exit;
             AppDomain.CurrentDomain.ProcessExit += Process_Exit;
             await Extracted();
@@ -449,23 +446,6 @@ namespace KTWirzade.GUI
 
             ConfigureBundledSevenZip();
 
-            // The playbook is applied by launching KTWirzade.CLI.exe from the current
-            // directory (ProgressPageView). Nothing else puts it there, so extract the
-            // embedded copy - without this, a clean machine cannot start amelioration.
-            string cliExePath = Path.Combine(ActivePath, "KTWirzade.CLI.exe");
-            if (!File.Exists(cliExePath))
-            {
-                try
-                {
-                    ExtractEmbeddedResource("KTWirzade.GUI.Resources.KTWirzade.CLI.exe", cliExePath);
-                    string cliConfigPath = Path.Combine(ActivePath, "KTWirzade.CLI.exe.config");
-                    ExtractEmbeddedResource("KTWirzade.GUI.Resources.KTWirzade.CLI.exe.config", cliConfigPath);
-                }
-                catch (Exception ex)
-                {
-                    Log.WriteExceptionSafe(ex, "Failed to extract KTWirzade.CLI.exe from embedded resources.");
-                }
-            }
             InterLink.NodeExitedUnexpectedly += delegate (object sender, Level level)
             {
                 if ((int)level == 3)
@@ -1349,50 +1329,43 @@ namespace KTWirzade.GUI
         /// CLI executable and configs) into the given directory. The Defender .cab
         /// packages stay embedded — ApplyPackageDialog streams them on demand.
         /// </summary>
-        public static void ExtractRuntimeDependencies(string dir, bool overwrite = false)
+        public static void ExtractRuntimeDependencies(string dir)
         {
-            if (!Directory.Exists(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-
             Assembly assembly = Assembly.GetExecutingAssembly();
             const string prefix = "KTWirzade.GUI.Resources.";
-            foreach (string res in assembly.GetManifestResourceNames())
+            foreach (string resource in assembly.GetManifestResourceNames())
             {
-                if (!res.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                if (!resource.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                string name = res.Substring(prefix.Length).Replace("---", "\\");
+                string name = resource.Substring(prefix.Length).Replace("---", "\\");
                 if (name.EndsWith(".cab", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                string file = dir + "\\" + name;
-                string fileDir = Path.GetDirectoryName(file);
-                if (fileDir != null && !Directory.Exists(fileDir))
+                using (EmbeddedRuntimeCache.OpenVerified(Path.Combine(dir, name), () => assembly.GetManifestResourceStream(resource)))
                 {
-                    Directory.CreateDirectory(fileDir);
-                }
-
-                if (File.Exists(file) && !overwrite)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    using Stream stream = assembly.GetManifestResourceStream(res);
-                    if (stream == null)
-                        continue;
-
-                    using FileStream fileStream = new FileStream(file, FileMode.Create, FileAccess.Write);
-                    stream.CopyTo(fileStream);
-                }
-                catch (Exception)
-                {
-                    // A dependency locked by a running partner process keeps its existing copy.
+                    // A locked copy is reused only if its bytes match the bundle.
                 }
             }
+        }
+
+        private static string GetPackagedRuntimeResource(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName) || Path.GetFileName(fileName) != fileName)
+                return null;
+            string expected = "KTWirzade.GUI.Resources." + fileName;
+            return Assembly.GetExecutingAssembly().GetManifestResourceNames().FirstOrDefault(
+                resource => string.Equals(resource, expected, StringComparison.OrdinalIgnoreCase));
+        }
+
+        internal static FileStream OpenPackagedRuntimeFile(string fileName, string directory)
+        {
+            string resource = GetPackagedRuntimeResource(fileName);
+            if (resource == null)
+                throw new FileNotFoundException("Required runtime file is not bundled.", fileName);
+
+            Assembly assembly = Assembly.GetExecutingAssembly();
+            return EmbeddedRuntimeCache.OpenVerified(Path.Combine(directory, fileName), () => assembly.GetManifestResourceStream(resource));
         }
 
         /// <summary>
@@ -1413,105 +1386,12 @@ namespace KTWirzade.GUI
             stream.CopyTo(fileStream);
         }
 
-        private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
-        {
-            string activePath = ActivePath;
-            AssemblyName assyName = new AssemblyName(args.Name);
-            string baseName = assyName.Name;
-
-            // 1) Try ActivePath (%TEMP%\AME)
-            string candidate = Path.Combine(activePath, baseName);
-            if (!candidate.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !candidate.EndsWith(".winmd", StringComparison.OrdinalIgnoreCase))
-                candidate = (!candidate.EndsWith("Windows", StringComparison.OrdinalIgnoreCase) ? candidate + ".dll" : candidate + ".winmd");
-            if (File.Exists(candidate))
-            {
-                try { return Assembly.LoadFrom(candidate); }
-                catch (Exception ex)
-                {
-                    // A bare catch here resurfaces later as an opaque BAML/NotImplemented error;
-                    // record which dependency failed to load from the runtime directory.
-                    Log.WriteExceptionSafe(ex, "Failed to load assembly '" + args.Name + "' from the runtime directory: " + candidate);
-                }
-            }
-
-            // 2) Try alongside the exe (same as non-single probing path)
-            string exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            if (!string.IsNullOrEmpty(exeDir))
-            {
-                string exeCandidate = Path.Combine(exeDir, baseName + ".dll");
-                if (File.Exists(exeCandidate))
-                {
-                    try { return Assembly.LoadFrom(exeCandidate); }
-                    catch (Exception ex)
-                    {
-                        Log.WriteExceptionSafe(ex, "Failed to load assembly '" + args.Name + "' from the exe directory: " + exeCandidate);
-                    }
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Extracts FluentIcons.Common.dll and FluentIcons.Wpf.dll to the private runtime
-        /// directory before any window XAML is parsed.
-        /// 
-        /// WHY: Baml2006SchemaContext.ResolveBamlType does NOT fire AppDomain.AssemblyResolve.
-        /// It uses CLR probing: GAC → app base directory → probe subdirs.
-        /// For single-exe, FluentIcons is only in embedded resources — BAML can't find it.
-        /// Non-single works because FluentIcons.dll sits next to the exe (app base probing).
-        /// 
-        /// Preloading from the runtime directory makes the assemblies available to the BAML
-        /// loader without creating sidecar files next to the distributed executable.
-        /// </summary>
+        // WPF's BAML loader requires these managed dependencies to be preloaded from disk.
         private static void ExtractFluentIconsToDisk()
         {
-            try
-            {
-                var asm = Assembly.GetExecutingAssembly();
-                string dir = ActivePath;
-                if (string.IsNullOrEmpty(dir)) return;
-                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-
-                foreach (string resSuffix in new[] { "FluentIcons.Common.dll", "FluentIcons.WPF.dll" })
-                {
-                    string resName = "KTWirzade.GUI.Resources." + resSuffix;
-                    string diskName = resSuffix.Replace("WPF", "Wpf");
-                    string outPath = Path.Combine(dir, diskName);
-                    if (File.Exists(outPath))
-                    {
-                        try
-                        {
-                            Assembly.LoadFrom(outPath);
-                            continue;
-                        }
-                        catch
-                        {
-                            File.Delete(outPath);
-                        }
-                    }
-                    foreach (var rn in asm.GetManifestResourceNames())
-                    {
-                        if (rn.Equals(resName, StringComparison.OrdinalIgnoreCase))
-                        {
-                            using (var stream = asm.GetManifestResourceStream(rn))
-                            {
-                                if (stream != null)
-                                {
-                                    using (var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write))
-                                        stream.CopyTo(fs);
-                                    Assembly.LoadFrom(outPath);
-                                }
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.WriteExceptionSafe(ex, "Could not extract the FluentIcons assemblies to the runtime directory.");
-            }
+            foreach (string name in new[] { "FluentIcons.Common.dll", "FluentIcons.Wpf.dll" })
+                using (FileStream verified = OpenPackagedRuntimeFile(name, ActivePath))
+                    Assembly.LoadFrom(verified.Name);
         }
     }
 }
