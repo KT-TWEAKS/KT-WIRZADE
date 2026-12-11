@@ -48,6 +48,16 @@ try {
         if ($resourceList -notcontains $resource) { throw "Missing embedded resource: $resource" }
     }
 
+    $jsonDll = Join-Path $shared 'System.Text.Json.dll'
+    $cliJsonDll = Join-Path $projectRoot 'KTWirzade.CLI/bin/x64/Release/System.Text.Json.dll'
+    if (!(Test-Path -LiteralPath $jsonDll) -or !(Test-Path -LiteralPath $cliJsonDll)) { throw 'Missing restored System.Text.Json runtime.' }
+    $sharedJsonHash = (Get-FileHash -LiteralPath $jsonDll -Algorithm SHA256).Hash
+    if ((Get-FileHash -LiteralPath $cliJsonDll -Algorithm SHA256).Hash -ne $sharedJsonHash) { throw 'CLI and shared JSON runtimes differ.' }
+    if ([Reflection.AssemblyName]::GetAssemblyName($jsonDll).Version -lt [version]'10.0.0.16') { throw 'Stale System.Text.Json runtime.' }
+    $exeForCheck = $singleExe.Replace("'", "''")
+    $embeddedJsonHash = & powershell.exe -NoProfile -Command "[System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([Reflection.Assembly]::ReflectionOnlyLoadFrom('$exeForCheck').GetManifestResourceStream('KTWirzade.GUI.Resources.System.Text.Json.dll'))).Replace('-', '')"
+    if ($LASTEXITCODE -ne 0 -or $embeddedJsonHash -ne $sharedJsonHash) { throw 'GUI embeds a different System.Text.Json runtime.' }
+
     $digest = (Get-FileHash -LiteralPath $singleExe -Algorithm SHA256).Hash.ToLowerInvariant()
     $manifestPath = Join-Path $artifactRoot "KT-WIRZADE-v$Version-manifest.json"
     $sourceCommit = (& git rev-parse HEAD).Trim()

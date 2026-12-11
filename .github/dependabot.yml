@@ -4,3 +4,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  - package-ecosystem: nuget
+    directories:
+      - /KTWirzade.CLI
+      - /KTWirzade.GUI/src
+      - /KTWirzade.Shared
+    schedule:
+      interval: weekly
+    groups:
+      dotnet-servicing:
+        patterns:
+          - "System.*"
+          - "Microsoft.Bcl.*"
+        update-types:
+          - minor
+          - patch
